@@ -559,6 +559,18 @@
       "version": "v1.3.1",
       "releaseTimestamp": "2026-11-23T19:15:42Z",
       "digest": "sha256:d0f0e3e7996cce8273c31a8b26025141504464ba57824945ee9f1214575529b6"
+    },
+    {
+      "version": "v2.9.0",
+      "releaseTimestamp": "2026-12-03T07:50:27Z",
+      "digest": "sha256:3602658d4223dae49366f804315de2144a363caa27b0493f92088d3fefdc0654",
+      "immutable": false
+    },
+    {
+      "version": "v2.9.1",
+      "releaseTimestamp": "2026-12-03T07:50:27Z",
+      "digest": "sha256:62d91aa40aaa6ce04facb0d378d683f0b1e1b55c5d529153ecf589d87e5fd35e",
+      "immutable": false
     }
   ]
 }
