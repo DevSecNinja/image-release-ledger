@@ -129,6 +129,12 @@
         "seen": "2026-12-02T03:03:28Z"
       }
     ],
+    "15-vectorchord1.5.0-pgvector0.8.7": [
+      {
+        "digest": "sha256:c1e25ab1a04e35d6e31b2a736a544cd951b29f637ff54a9d9ce8b034dc9963ec",
+        "seen": "2026-12-04T08:03:26Z"
+      }
+    ],
     "16-vectorchord0.3.0-pgvector0.8.0": [
       {
         "digest": "sha256:2e64486aa6422587618f548b671636d42944a8385abe240bce5b0082b8a34809",
@@ -191,6 +197,12 @@
       {
         "digest": "sha256:f059a048a563024006ac72ca55fe09261df09a62b30e9d179e332fb2ad04b230",
         "seen": "2026-12-02T03:03:28Z"
+      }
+    ],
+    "16-vectorchord1.5.0-pgvector0.8.7": [
+      {
+        "digest": "sha256:892469973b003a0744a619db57987b33d9cf3fcdcf7ae97f910a4c3e625ad340",
+        "seen": "2026-12-04T08:03:26Z"
       }
     ],
     "17-vectorchord0.3.0-pgvector0.8.0": [
@@ -257,6 +269,12 @@
         "seen": "2026-12-02T03:03:28Z"
       }
     ],
+    "17-vectorchord1.5.0-pgvector0.8.7": [
+      {
+        "digest": "sha256:d00cde6e900a6d0bf4e17bc8301f06ff7689163f4201060b6524a704d4d790f0",
+        "seen": "2026-12-04T08:03:26Z"
+      }
+    ],
     "18-vectorchord0.5.3-pgvector0.8.1": [
       {
         "digest": "sha256:828081a755d3911a2d94f0a2be9f98570c07d52cf080fd310a9d6e4b83b73aa5",
@@ -277,6 +295,18 @@
       {
         "digest": "sha256:4925961ecf803aac98291f48ce127bbfd9710fbaaedf8520be8edbc14cdefc1d",
         "seen": "2026-12-02T03:03:28Z"
+      }
+    ],
+    "18-vectorchord1.5.0-pgvector0.8.7": [
+      {
+        "digest": "sha256:4df0a91b3f7a220f214434a9578ef69c8c9ebb7ec6f596400a6e93447d805b15",
+        "seen": "2026-12-04T08:03:26Z"
+      }
+    ],
+    "19-vectorchord1.5.0-pgvector0.8.7": [
+      {
+        "digest": "sha256:45a7a4fc8ec1c4a4ef03c2049c03abcb8ca19a06d37f5c8525750f42bf9e8e98",
+        "seen": "2026-12-04T08:03:26Z"
       }
     ]
   }
