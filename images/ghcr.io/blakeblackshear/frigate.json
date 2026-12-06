@@ -154,6 +154,12 @@
       "digest": "sha256:d1a3e0008557bb3f3314d442ecd4ba68e9b16ab7872d64612649f7a6e5156635",
       "seed": "github-release",
       "immutable": false
+    },
+    {
+      "version": "0.18.4",
+      "releaseTimestamp": "2026-12-06T20:43:32Z",
+      "digest": "sha256:8fb6d291e58e6ace8bf597a88090b54a4227f01f52573f3c7aec421e3de9821b",
+      "immutable": false
     }
   ]
 }
