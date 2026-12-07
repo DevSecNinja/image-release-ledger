@@ -4,7 +4,7 @@
 # DevSecNinja/.github workflow-templates/lint.yml and
 # docs/workflow-trigger-conventions.md. Private repos get lint-private.yml.
 # Renovate keeps the pin and the mise version current. When steward opens the
-# PR, $default-branch becomes the repo's default branch.
+# PR, main becomes the repo's default branch.
 name: Lint
 
 on:
@@ -17,7 +17,7 @@ on:
   # analysis as the baseline for PR alerts.
   push:
     branches:
-      - $default-branch
+      - main
 
 permissions:
   contents: read
