@@ -243,6 +243,12 @@
       "releaseTimestamp": "2026-11-24T22:36:28Z",
       "digest": "sha256:3f0617e817ff992aec6e920ebe63ad18d82e17bafa4a82e38e3a37c2ed402c1b",
       "immutable": false
+    },
+    {
+      "version": "v0.19.4",
+      "releaseTimestamp": "2026-12-08T18:46:52Z",
+      "digest": "sha256:11db8901d84752994bf1850afb7124b66f624826de2ec4e5cbb2e4b355c37729",
+      "immutable": false
     }
   ]
 }
