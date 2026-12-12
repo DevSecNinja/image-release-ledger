@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   sync:
-    uses: DevSecNinja/.github/.github/workflows/config-sync.yml@5ea4b82920af1094deb93888e21bc200852eb74c # v4.9.1
+    uses: DevSecNinja/.github/.github/workflows/config-sync.yml@660bafe52392fc9d8aa36a571ca8fbc3eb9895d7 # v4.12.2
     permissions:
       contents: write
       pull-requests: write
