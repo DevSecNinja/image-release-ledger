@@ -46,11 +46,6 @@
       "digest": "sha256:beb5368452aaff022cc4a7d724c35e04810e6548a5b4841a3e1372f7913c9863"
     },
     {
-      "version": "14-vectorchord1.1.1-pgvector0.8.7",
-      "releaseTimestamp": "2026-11-23T20:56:14Z",
-      "digest": "sha256:a363c71004f469d61b049703935da4725f90db793ba2efa7e451e6313f0e8dac"
-    },
-    {
       "version": "15-vectorchord0.3.0-pgvector0.8.0",
       "releaseTimestamp": "2026-11-23T20:56:14Z",
       "digest": "sha256:02faff1839942057d235837a2273a82248cba8f56cd3f8c981f8cf9f969be914"
@@ -94,11 +89,6 @@
       "version": "15-vectorchord1.1.1-pgvector0.8.5",
       "releaseTimestamp": "2026-11-23T20:56:14Z",
       "digest": "sha256:4f49617c07ea036e29a5b5e71135d4d9f95b0ef23e60df774fde54c070bcf2a9"
-    },
-    {
-      "version": "15-vectorchord1.1.1-pgvector0.8.7",
-      "releaseTimestamp": "2026-11-23T20:56:14Z",
-      "digest": "sha256:969107ff805d96d20c2b18d6bde8f10fd0d6128cd479f6572f76bacae0d6c6f7"
     },
     {
       "version": "16-vectorchord0.3.0-pgvector0.8.0",
@@ -146,11 +136,6 @@
       "digest": "sha256:0ac82f7f7f6b84dcdc2902852f041be3c6c9bb00d5354d95f872d30538cb7edf"
     },
     {
-      "version": "16-vectorchord1.1.1-pgvector0.8.7",
-      "releaseTimestamp": "2026-11-23T20:56:14Z",
-      "digest": "sha256:bc8140e716c7e3a0984f3f79b551ccf7fb223289890f66f9c3f4b0df24911775"
-    },
-    {
       "version": "17-vectorchord0.3.0-pgvector0.8.0",
       "releaseTimestamp": "2026-11-23T20:56:14Z",
       "digest": "sha256:9a669d9a0e3c1d68a10b9ba86157531539ee0cdbd71627a26c20850b88ca89b1"
@@ -196,11 +181,6 @@
       "digest": "sha256:02ff0ed1d6fdf982d411d28d9a6c9d693be1fe5ac5aebae4f761dc5d767a2063"
     },
     {
-      "version": "17-vectorchord1.1.1-pgvector0.8.7",
-      "releaseTimestamp": "2026-11-23T20:56:14Z",
-      "digest": "sha256:2b8f457726dcb8d5bf079fd1b71d3d11f9633614816ba924c08a6c4c238392cf"
-    },
-    {
       "version": "18-vectorchord0.5.3-pgvector0.8.1",
       "releaseTimestamp": "2026-11-23T20:56:14Z",
       "digest": "sha256:828081a755d3911a2d94f0a2be9f98570c07d52cf080fd310a9d6e4b83b73aa5"
@@ -211,9 +191,29 @@
       "digest": "sha256:4c3a3696605d5e436ca35b703c4918c46fedf8ddd3597c5610ba91c1ee3b0dd1"
     },
     {
+      "version": "14-vectorchord1.1.1-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-02T03:03:28Z",
+      "digest": "sha256:9468f48eb04a6344197e6fafe5a6d95150ff26756b856e27a6ec8fb08cc7f996"
+    },
+    {
+      "version": "15-vectorchord1.1.1-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-02T03:03:28Z",
+      "digest": "sha256:a2bd111aa7fbb993ca7540a878fd65f43e7615961b8641ecd3707d1f1f3f4749"
+    },
+    {
+      "version": "16-vectorchord1.1.1-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-02T03:03:28Z",
+      "digest": "sha256:f059a048a563024006ac72ca55fe09261df09a62b30e9d179e332fb2ad04b230"
+    },
+    {
+      "version": "17-vectorchord1.1.1-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-02T03:03:28Z",
+      "digest": "sha256:02f4660afe136e47b862e91e6581f1752662b9b48fead81ad76caa0a8d170149"
+    },
+    {
       "version": "18-vectorchord1.1.1-pgvector0.8.7",
-      "releaseTimestamp": "2026-11-23T20:56:14Z",
-      "digest": "sha256:f7388adc1e3414800a71506528917f4f5615249f5fe7a872b1e1431e01b72ad7"
+      "releaseTimestamp": "2026-12-02T03:03:28Z",
+      "digest": "sha256:4925961ecf803aac98291f48ce127bbfd9710fbaaedf8520be8edbc14cdefc1d"
     }
   ],
   "floating": {
