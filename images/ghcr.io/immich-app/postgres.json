@@ -214,6 +214,31 @@
       "version": "18-vectorchord1.1.1-pgvector0.8.7",
       "releaseTimestamp": "2026-12-02T03:03:28Z",
       "digest": "sha256:4925961ecf803aac98291f48ce127bbfd9710fbaaedf8520be8edbc14cdefc1d"
+    },
+    {
+      "version": "15-vectorchord1.5.0-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-04T08:03:26Z",
+      "digest": "sha256:c1e25ab1a04e35d6e31b2a736a544cd951b29f637ff54a9d9ce8b034dc9963ec"
+    },
+    {
+      "version": "16-vectorchord1.5.0-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-04T08:03:26Z",
+      "digest": "sha256:892469973b003a0744a619db57987b33d9cf3fcdcf7ae97f910a4c3e625ad340"
+    },
+    {
+      "version": "17-vectorchord1.5.0-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-04T08:03:26Z",
+      "digest": "sha256:d00cde6e900a6d0bf4e17bc8301f06ff7689163f4201060b6524a704d4d790f0"
+    },
+    {
+      "version": "18-vectorchord1.5.0-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-04T08:03:26Z",
+      "digest": "sha256:4df0a91b3f7a220f214434a9578ef69c8c9ebb7ec6f596400a6e93447d805b15"
+    },
+    {
+      "version": "19-vectorchord1.5.0-pgvector0.8.7",
+      "releaseTimestamp": "2026-12-04T08:03:26Z",
+      "digest": "sha256:45a7a4fc8ec1c4a4ef03c2049c03abcb8ca19a06d37f5c8525750f42bf9e8e98"
     }
   ],
   "floating": {
@@ -353,6 +378,10 @@
       {
         "digest": "sha256:23154f712d9e7da05904e1fc6f1ce1bf3e539136400c7eafca3bfe69b7155d35",
         "seen": "2026-12-15T14:10:53Z"
+      },
+      {
+        "digest": "sha256:76fba9281032296996ad752e3045c70b59cdc68bfbc0ef4e15f751a6de9ea72f",
+        "seen": "2026-12-18T22:11:25Z"
       }
     ],
     "16-vectorchord0.3.0-pgvector0.8.0": [
@@ -427,6 +456,10 @@
       {
         "digest": "sha256:8ff971ca600fa11f6acdea682b0b953f1b0c0c1a0364165eb3b2a5e36ef615e9",
         "seen": "2026-12-15T14:10:53Z"
+      },
+      {
+        "digest": "sha256:fc1eaea6a72e65e02937abe37e4eb6455909b644ef4f0a52fa4855bb58d7bd64",
+        "seen": "2026-12-18T22:11:25Z"
       }
     ],
     "17-vectorchord0.3.0-pgvector0.8.0": [
@@ -501,6 +534,10 @@
       {
         "digest": "sha256:c8537610385d10e87bddd367676728886f200963e54aad0d2f6335bb5caa3a06",
         "seen": "2026-12-15T14:10:53Z"
+      },
+      {
+        "digest": "sha256:2da8a0f935d6193df18e05f55ecf56f1c2b5bb9b0e529be4e0f4bb38a5865556",
+        "seen": "2026-12-18T22:11:25Z"
       }
     ],
     "18-vectorchord0.5.3-pgvector0.8.1": [
@@ -533,6 +570,10 @@
       {
         "digest": "sha256:374cf2f5a14e7bdac47a49fb097f0b3d921ccdcbb9ae20d2d22abf4bc5119356",
         "seen": "2026-12-15T14:10:53Z"
+      },
+      {
+        "digest": "sha256:144a8b17a1ad69b10086b64d5a5a76d360faf40d371f1d9818089329dfa9a122",
+        "seen": "2026-12-18T22:11:25Z"
       }
     ],
     "19-vectorchord1.5.0-pgvector0.8.7": [
@@ -543,6 +584,10 @@
       {
         "digest": "sha256:863f1c5e9c787db7f8f3e3317eec2207d64d56e4798ef66b5cc7462f11e5cef4",
         "seen": "2026-12-15T14:10:53Z"
+      },
+      {
+        "digest": "sha256:a1c18549fff597b92a7b7dbe25aac3f0a284195b2ca49d89a5fb15a1a226e0c3",
+        "seen": "2026-12-18T22:11:25Z"
       }
     ]
   }
