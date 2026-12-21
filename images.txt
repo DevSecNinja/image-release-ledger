@@ -26,3 +26,4 @@ ghcr.io/home-assistant-libs/python-matter-server tags=^\d+\.\d+\.\d+$
 ghcr.io/coleifer/sqlite-web tags=^\d+\.\d+\.\d+$
 ghcr.io/bitwarden/lite seed=github-releases:bitwarden/self-host tags=^\d{4}\.\d+\.\d+$
 ghcr.io/devsecninja/excalidraw tags=^\d{4}\.\d{2}\.\d{2}$
+ghcr.io/devsecninja/config-sidecar tags=^\d{4}\.\d{2}\.\d{2}$
