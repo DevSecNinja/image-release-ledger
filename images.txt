@@ -25,5 +25,10 @@ quay.io/prometheuscommunity/postgres-exporter seed=github-releases:prometheus-co
 ghcr.io/home-assistant-libs/python-matter-server tags=^\d+\.\d+\.\d+$
 ghcr.io/coleifer/sqlite-web tags=^\d+\.\d+\.\d+$
 ghcr.io/bitwarden/lite seed=github-releases:bitwarden/self-host tags=^\d{4}\.\d+\.\d+$
-ghcr.io/devsecninja/excalidraw tags=^\d{4}\.\d{2}\.\d{2}$
-ghcr.io/devsecninja/config-sidecar tags=^\d{4}\.\d{2}\.\d{2}$
+# Our own images release X.Y.Z tags through Release Please. The major is capped
+# at three digits because each of them also published a 2026.12.21 date tag
+# before its 1.0.0, which has three numeric parts too; the cap keeps those out
+# of the data so Renovate never ranks them above the semver releases.
+ghcr.io/devsecninja/excalidraw tags=^\d{1,3}\.\d+\.\d+$
+ghcr.io/devsecninja/config-sidecar tags=^\d{1,3}\.\d+\.\d+$
+ghcr.io/devsecninja/jwt-gate tags=^\d{1,3}\.\d+\.\d+$
