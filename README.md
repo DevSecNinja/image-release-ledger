@@ -10,8 +10,9 @@ records when each tag was **first seen** and publishes that as Renovate's
 release timestamp. First-seen is never earlier than the real release, so the
 soak is at least as strict as one based on the publisher's date.
 
-DevSecNinja/truenas-apps takes its release dates from this ledger for every
-image in [`images.txt`](images.txt). For those images it replaces the PR-age
+DevSecNinja/truenas-apps takes its release dates from this ledger for the
+images its ledger rule in `renovate.json5` selects; each of them must also be
+listed in [`images.txt`](images.txt). For those images it replaces the PR-age
 cooldown from DevSecNinja/.github ADR 0005.
 
 ## How it works
