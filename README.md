@@ -10,8 +10,9 @@ records when each tag was **first seen** and publishes that as Renovate's
 release timestamp. First-seen is never earlier than the real release, so the
 soak is at least as strict as one based on the publisher's date.
 
-Status: spike for one image (`ghcr.io/italypaleale/traefik-forward-auth`).
-See DevSecNinja/.github ADR 0005 for the cooldown this would replace.
+DevSecNinja/truenas-apps takes its release dates from this ledger for every
+image in [`images.txt`](images.txt). For those images it replaces the PR-age
+cooldown from DevSecNinja/.github ADR 0005.
 
 ## How it works
 
@@ -39,8 +40,9 @@ See DevSecNinja/.github ADR 0005 for the cooldown this would replace.
 
 3. Renovate reads it as a
    [custom datasource](https://docs.renovatebot.com/modules/datasource/custom/)
-   (`overrideDatasource: "custom.first-seen"`, see `renovate.json5`). The
-   `digest` becomes the pinned `tag@sha256:…`.
+   (`overrideDatasource: "custom.first-seen"`, see the ledger rule in
+   DevSecNinja/truenas-apps `renovate.json5`). The `digest` becomes the
+   pinned `tag@sha256:…`.
 
 Rules:
 
