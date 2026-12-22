@@ -749,6 +749,11 @@
       "version": "v4.0.0-openvino",
       "releaseTimestamp": "2026-12-18T22:11:25Z",
       "digest": "sha256:14709dda5c57c34d3537eb21c21d4741e22835c5d385d131094097dc4307d75c"
+    },
+    {
+      "version": "v4.0.1-openvino",
+      "releaseTimestamp": "2026-12-22T00:48:37Z",
+      "digest": "sha256:c2134c95f5c721825a799852f27be7399bbb3fe84744425dc24ee9c998017ff4"
     }
   ]
 }
