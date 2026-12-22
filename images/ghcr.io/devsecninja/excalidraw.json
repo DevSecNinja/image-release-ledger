@@ -1,3 +1,9 @@
 {
-  "releases": []
+  "releases": [
+    {
+      "version": "1.0.0",
+      "releaseTimestamp": "2026-12-22T08:20:32Z",
+      "digest": "sha256:533e8ac5626329423cd5e3b65e29396c27c8de20df1de4c9afed3ebaee610f52"
+    }
+  ]
 }

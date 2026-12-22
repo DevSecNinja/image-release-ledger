@@ -1,0 +1,33 @@
+{
+  "sourceUrl": "https://github.com/VictoriaMetrics/mcp-victorialogs",
+  "releases": [
+    {
+      "version": "v1.9.0",
+      "releaseTimestamp": "2026-04-10T11:32:48Z",
+      "digest": "sha256:753bb4fbe402ca1a782842f44636830f9895736f11d7fe783b924f8a0daf083d",
+      "seed": "github-release",
+      "immutable": false
+    },
+    {
+      "version": "v1.10.0",
+      "releaseTimestamp": "2026-11-20T11:20:30Z",
+      "digest": "sha256:e4b1f38f708a5c99606395ba2de514eab6730ec67440f929c6e3b6f261945d4b",
+      "seed": "github-release",
+      "immutable": false
+    },
+    {
+      "version": "v1.11.0",
+      "releaseTimestamp": "2026-11-24T12:20:46Z",
+      "digest": "sha256:0b3acd058159adc196ace66b2168895d4fbe6cb2ed75bbad49799863ac4dc56e",
+      "seed": "github-release",
+      "immutable": false
+    },
+    {
+      "version": "v1.12.0",
+      "releaseTimestamp": "2026-12-18T10:57:52Z",
+      "digest": "sha256:ff1850217a3ce09f27a07497f1aea54306959f151c6020139368ec340d448fd8",
+      "seed": "github-release",
+      "immutable": false
+    }
+  ]
+}
