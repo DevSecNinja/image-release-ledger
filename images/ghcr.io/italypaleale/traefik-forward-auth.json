@@ -452,6 +452,12 @@
       "version": "latest",
       "releaseTimestamp": "2026-12-04T08:03:26Z",
       "digest": "sha256:f9b4e135e0450644241b473f3975389d0f3364a9effff9e2c874593d0ad72940"
+    },
+    {
+      "version": "4.17.1",
+      "releaseTimestamp": "2026-12-23T14:02:00Z",
+      "digest": "sha256:911a00e3f9d187343182594d1c709923cd91e535c46e2d2dd892bfd12e060ebc",
+      "immutable": true
     }
   ],
   "floating": {
@@ -523,6 +529,10 @@
       {
         "digest": "sha256:f9b4e135e0450644241b473f3975389d0f3364a9effff9e2c874593d0ad72940",
         "seen": "2026-12-04T08:03:26Z"
+      },
+      {
+        "digest": "sha256:911a00e3f9d187343182594d1c709923cd91e535c46e2d2dd892bfd12e060ebc",
+        "seen": "2026-12-23T14:02:00Z"
       }
     ],
     "4.0": [
@@ -583,6 +593,10 @@
       {
         "digest": "sha256:f9b4e135e0450644241b473f3975389d0f3364a9effff9e2c874593d0ad72940",
         "seen": "2026-12-04T08:03:26Z"
+      },
+      {
+        "digest": "sha256:911a00e3f9d187343182594d1c709923cd91e535c46e2d2dd892bfd12e060ebc",
+        "seen": "2026-12-23T14:02:00Z"
       }
     ],
     "4.2": [
@@ -641,6 +655,10 @@
       {
         "digest": "sha256:12c6a4a4d459e5f23d3cbe553ff3fc2f697f53400eb725e99de3955cc6e0f4e0",
         "seen": "2026-12-04T08:03:26Z"
+      },
+      {
+        "digest": "sha256:d508902b187fe3ab23d539dc557f791e191acd6e21592bee1da68b7b104dc048",
+        "seen": "2026-12-23T14:02:00Z"
       }
     ],
     "latest": [
@@ -651,6 +669,10 @@
       {
         "digest": "sha256:f9b4e135e0450644241b473f3975389d0f3364a9effff9e2c874593d0ad72940",
         "seen": "2026-12-04T08:03:26Z"
+      },
+      {
+        "digest": "sha256:911a00e3f9d187343182594d1c709923cd91e535c46e2d2dd892bfd12e060ebc",
+        "seen": "2026-12-23T14:02:00Z"
       }
     ]
   }
