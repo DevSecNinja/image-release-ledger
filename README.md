@@ -195,7 +195,11 @@ gh secret set DOCKERHUB_TOKEN --repo DevSecNinja/image-release-ledger
   at 60 s. ghcr.io names its limit, 44,000 requests a minute, only in the
   response body. If the registry still refuses, the image fails for the run,
   and the run skips the remaining images on that registry rather than add
-  load (fails closed). A token that expires mid-run is renewed once.
+  load (fails closed). A token that expires mid-run is renewed once. dhi.io
+  has answered with a bare 401 and no challenge during a long run (most likely
+  an expired token), so for dhi.io the renewal falls back to its known realm
+  (`https://dhi.io/token`); any other registry that sends a bare 401 fails the
+  image.
 - **Schedule.** GitHub delays scheduled workflows on quiet repositories: the
   6-hourly cron has run about every 12 hours here. That only delays new tags
   becoming visible; it never shortens a soak.

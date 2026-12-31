@@ -267,6 +267,41 @@ class CredentialsTest(unittest.TestCase):
             registry.digest("redis", "8.12.2-debian13")
         self.assertFalse(any(url.startswith("https://evil.example") for _, url, _ in calls))
 
+    def test_an_expired_dhi_token_without_a_challenge_is_renewed_at_the_known_realm(self):
+        calls = []
+
+        def transport(method, url, headers, data):
+            calls.append((method, url, headers))
+            if url.startswith("https://dhi.io/token?"):
+                ok = headers.get("Authorization") == "Basic " + base64.b64encode(b"ninja:secret").decode()
+                return (200, {}, b'{"token": "fresh"}') if ok else (401, {}, b"")
+            if headers.get("Authorization") != "Bearer fresh":
+                # dhi.io answers an expired pull token with a bare 401.
+                return 401, {}, b""
+            return manifest(5)
+
+        registry = ledger.Registry(transport, "dhi.io", credentials=("ninja", "secret"))
+        registry.tokens["python"] = "expired"
+        self.assertEqual(registry.digest("python", "3.14-debian13"), digest(5))
+        (token_url,) = [url for _, url, _ in calls if "/token?" in url]
+        self.assertIn("scope=repository%3Apython%3Apull", token_url)
+        self.assertIn("service=registry.docker.io", token_url)
+
+    def test_a_bare_401_from_a_registry_without_a_known_challenge_fails(self):
+        registry = ledger.Registry(lambda *_: (401, {}, b""), "ghcr.io")
+        with self.assertRaisesRegex(ledger.LedgerError, "unsupported auth challenge"):
+            registry.digest("example/app", "1.0.0")
+
+    def test_a_dhi_token_that_keeps_failing_after_renewal_fails_closed(self):
+        def transport(method, url, headers, data):
+            if url.startswith("https://dhi.io/token?"):
+                return 200, {}, b'{"token": "fresh"}'
+            return 401, {}, b""
+
+        registry = ledger.Registry(transport, "dhi.io", credentials=("ninja", "secret"))
+        with self.assertRaisesRegex(ledger.LedgerError, "HTTP 401"):
+            registry.digest("python", "3.14-debian13")
+
     def test_a_registry_that_needs_a_login_fails_without_one(self):
         self.assertIsNone(ledger.registry_credentials("ghcr.io", {}))
         self.assertEqual(
