@@ -120,12 +120,36 @@ class RegistryBusy(LedgerError):
     """The registry still rate-limits or fails after every retry."""
 
 
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Redirects that can't leak credentials.
+
+    urllib copies every request header, Authorization included, to the
+    redirect target. Basic credentials never follow a redirect, no redirect may
+    leave HTTPS, and a bearer token is dropped when the redirect changes host.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        if not target.startswith("https://"):
+            raise LedgerError(f"refusing redirect from {req.full_url} to non-HTTPS {target}")
+        auth = req.get_header("Authorization", "")
+        if auth.lower().startswith("basic"):
+            raise LedgerError(f"refusing to send credentials along a redirect from {req.full_url}")
+        new = super().redirect_request(req, fp, code, msg, headers, target)
+        if new is not None and urllib.parse.urlsplit(target).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+        return new
+
+
+OPENER = urllib.request.build_opener(SafeRedirect())
+
+
 def urllib_transport(method: str, url: str, headers: dict[str, str], data: bytes | None) -> Response:
     if not url.startswith("https://"):
         raise LedgerError(f"refusing non-HTTPS URL {url}")
     request = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": USER_AGENT, **headers})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with OPENER.open(request, timeout=30) as response:
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
     except urllib.error.HTTPError as error:
         return error.code, {k.lower(): v for k, v in error.headers.items()}, error.read()

@@ -160,6 +160,10 @@ revoked on its own.
 - The token goes only into the token request to the registry's own realm
   (`https://dhi.io/token`). A challenge that names a realm on another host is
   refused, and no other request carries it.
+- A redirect never carries it either. urllib would copy every header to the
+  redirect target, so the transport refuses any redirect of a request with
+  credentials, refuses redirects off HTTPS, and drops a bearer token when a
+  redirect changes host.
 - Without the secrets, every dhi.io image fails for the run with an error
   that names the missing variables. Nothing is recorded or exposed for those
   images, so Renovate gets no update for them (fails closed). The other

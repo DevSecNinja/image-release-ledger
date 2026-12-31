@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.request
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -278,6 +279,33 @@ class CredentialsTest(unittest.TestCase):
                 self.assertRaisesRegex(ledger.LedgerError, "DOCKERHUB_USERNAME and DOCKERHUB_TOKEN"),
             ):
                 ledger.registry_credentials("dhi.io", env)
+
+
+class SafeRedirectTest(unittest.TestCase):
+    def redirect(self, url, target, auth):
+        request = urllib.request.Request(url, headers={"Authorization": auth, "Accept": "application/json"})
+        return ledger.SafeRedirect().redirect_request(request, None, 302, "Found", {}, target)
+
+    def test_basic_credentials_never_follow_a_redirect(self):
+        basic = "Basic " + base64.b64encode(b"ninja:secret").decode()
+        for target in ("https://dhi.io/elsewhere", "https://evil.example/token"):
+            with self.subTest(target=target), self.assertRaises(ledger.LedgerError):
+                self.redirect("https://dhi.io/token?scope=x", target, basic)
+
+    def test_a_bearer_token_is_dropped_on_another_host_and_kept_on_the_same_one(self):
+        other = self.redirect("https://ghcr.io/v2/a/b/tags/list", "https://cdn.example/x", "Bearer t")
+        self.assertIsNone(other.get_header("Authorization"))
+        self.assertEqual(other.get_header("Accept"), "application/json")
+        same = self.redirect("https://ghcr.io/v2/a/b/tags/list", "/v2/a/b/tags/list?n=1000", "Bearer t")
+        self.assertEqual(same.full_url, "https://ghcr.io/v2/a/b/tags/list?n=1000")
+        self.assertEqual(same.get_header("Authorization"), "Bearer t")
+
+    def test_a_redirect_off_https_is_refused(self):
+        with self.assertRaises(ledger.LedgerError):
+            self.redirect("https://ghcr.io/v2/a/b/tags/list", "http://ghcr.io/v2/a/b/tags/list", "Bearer t")
+
+    def test_the_transport_uses_the_safe_redirect_handler(self):
+        self.assertTrue(any(isinstance(h, ledger.SafeRedirect) for h in ledger.OPENER.handlers))
 
 
 def update(*args, **kwargs):
