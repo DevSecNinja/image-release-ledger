@@ -1,5 +1,5 @@
 # Images on registries without release dates (ghcr.io, lscr.io, quay.io, dhi.io, mcr.microsoft.com).
-# One per line: <registry>/<repository> [seed=github-releases:<owner>/<repo>] [soak-days=<n>] [tags=<regex>] [recheck=<n>]
+# One per line: <registry>/<repository> [seed=github-releases:<owner>/<repo>] [soak-days=<n>] [tags=<regex>] [recheck=<n>] [rebuilds=soak]
 # seed names the GitHub source repo: when an image is added, its existing tags
 # take the date of the matching GitHub release instead of "now" (tags seen later
 # are first-seen), and each new tag records the release's immutable flag.
@@ -9,6 +9,9 @@
 # others are never looked up. Use it for images with many CI tags.
 # recheck (default 20) is how many of the newest known version tags are
 # re-checked each run for a moved digest; 0 turns the check off.
+# rebuilds=soak is for publishers that rebuild their version tags in place:
+# every tag then soaks each new digest like a floating tag (recheck and seed
+# don't apply).
 ghcr.io/italypaleale/traefik-forward-auth seed=github-releases:italypaleale/traefik-forward-auth
 ghcr.io/openclaw/openclaw seed=github-releases:openclaw/openclaw tags=^\d{4}\.\d+\.\d+$
 ghcr.io/alexta69/metube seed=github-releases:alexta69/metube tags=^\d{4}\.\d{2}\.\d{2}$
@@ -34,3 +37,15 @@ ghcr.io/bitwarden/lite seed=github-releases:bitwarden/self-host tags=^\d{4}\.\d+
 ghcr.io/devsecninja/excalidraw tags=^\d{1,3}\.\d+\.\d+$
 ghcr.io/devsecninja/config-sidecar tags=^\d{1,3}\.\d+\.\d+$
 ghcr.io/devsecninja/jwt-gate tags=^\d{1,3}\.\d+\.\d+$
+# Docker Hardened Images rebuild their version tags in place for security
+# fixes, so each rebuild soaks on its own (rebuilds=soak). dhi.io refuses
+# anonymous tokens: the ledger job reads DOCKERHUB_USERNAME and DOCKERHUB_TOKEN. The
+# filters match the -debian13 tags DevSecNinja/truenas-apps pins.
+dhi.io/playwright rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/redis rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/victoriametrics-vmagent rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/node-exporter rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/vector rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/eclipse-mosquitto rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/traefik rebuilds=soak tags=^\d+\.\d+\.\d+-debian13$
+dhi.io/python rebuilds=soak tags=^\d+\.\d+-debian13$

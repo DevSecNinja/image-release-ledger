@@ -93,6 +93,14 @@ class ParseImagesTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ledger.LedgerError):
                 ledger.parse_images(f"ghcr.io/a/b {bad}\n")
 
+    def test_rebuilds_soak_is_the_only_rebuilds_value_and_refuses_a_seed(self):
+        (image,) = ledger.parse_images("dhi.io/redis rebuilds=soak\n")
+        self.assertTrue(image["rebuilds"])
+        self.assertFalse(ledger.parse_images("ghcr.io/a/b\n")[0]["rebuilds"])
+        for bad in ["rebuilds=yes", "rebuilds=", "rebuilds=soak seed=github-releases:a/b"]:
+            with self.subTest(bad=bad), self.assertRaises(ledger.LedgerError):
+                ledger.parse_images(f"dhi.io/redis {bad}\n")
+
 
 class RegistryTest(unittest.TestCase):
     def test_fetches_an_anonymous_token_once_and_follows_pages(self):
@@ -225,6 +233,53 @@ class RegistryTest(unittest.TestCase):
         self.assertEqual(sum(u.startswith("https://ghcr.io/token") for u in calls), 1)
 
 
+DHI = "https://dhi.io/v2/redis"
+
+
+class CredentialsTest(unittest.TestCase):
+    def dhi(self, realm="https://dhi.io/token"):
+        calls = []
+
+        def transport(method, url, headers, data):
+            calls.append((method, url, headers))
+            if url.startswith(realm):
+                ok = headers.get("Authorization") == "Basic " + base64.b64encode(b"ninja:secret").decode()
+                return (200, {}, b'{"token": "pull"}') if ok else (401, {}, b"")
+            if headers.get("Authorization") != "Bearer pull":
+                return 401, {"www-authenticate": f'Bearer realm="{realm}",service="registry.docker.io"'}, b""
+            return manifest(3)
+
+        return transport, calls
+
+    def test_credentials_go_only_to_the_registry_token_endpoint(self):
+        transport, calls = self.dhi()
+        registry = ledger.Registry(transport, "dhi.io", credentials=("ninja", "secret"))
+        self.assertEqual(registry.digest("redis", "8.12.2-debian13"), digest(3))
+        basic = [url for _, url, headers in calls if headers.get("Authorization", "").startswith("Basic")]
+        self.assertEqual(len(basic), 1)
+        self.assertTrue(basic[0].startswith("https://dhi.io/token?"))
+
+    def test_a_token_realm_on_another_host_gets_no_credentials(self):
+        transport, calls = self.dhi(realm="https://evil.example/token")
+        registry = ledger.Registry(transport, "dhi.io", credentials=("ninja", "secret"))
+        with self.assertRaises(ledger.LedgerError):
+            registry.digest("redis", "8.12.2-debian13")
+        self.assertFalse(any(url.startswith("https://evil.example") for _, url, _ in calls))
+
+    def test_a_registry_that_needs_a_login_fails_without_one(self):
+        self.assertIsNone(ledger.registry_credentials("ghcr.io", {}))
+        self.assertEqual(
+            ledger.registry_credentials("dhi.io", {"DOCKERHUB_USERNAME": "ninja", "DOCKERHUB_TOKEN": "secret"}),
+            ("ninja", "secret"),
+        )
+        for env in ({}, {"DOCKERHUB_USERNAME": "ninja"}, {"DOCKERHUB_USERNAME": "ninja", "DOCKERHUB_TOKEN": ""}):
+            with (
+                self.subTest(env=env),
+                self.assertRaisesRegex(ledger.LedgerError, "DOCKERHUB_USERNAME and DOCKERHUB_TOKEN"),
+            ):
+                ledger.registry_credentials("dhi.io", env)
+
+
 def update(*args, **kwargs):
     """update_image's ledger only."""
     return ledger.update_image(*args, **kwargs)[0]
@@ -335,6 +390,41 @@ class FloatingTagTest(unittest.TestCase):
         result = update(existing, ["1.0.0", "latest"], lambda t: digest(1), NOW)
         self.assertEqual(result["floating"]["latest"], [{"digest": digest(1), "seen": self.OLD}])
         self.assertIn({"version": "latest", "releaseTimestamp": self.OLD, "digest": digest(1)}, result["releases"])
+
+
+class RebuildsTest(unittest.TestCase):
+    OLD = "2026-10-01T00:00:00Z"
+    TAG = "8.12.2-debian13"
+
+    def test_a_new_version_tag_is_hidden_until_its_digest_soaks(self):
+        result, events = ledger.update_image(None, [self.TAG], lambda t: digest(1), NOW, rebuilds=True)
+        self.assertEqual((result["releases"], events), ([], []))
+        self.assertEqual(result["floating"], {self.TAG: [{"digest": digest(1), "seen": NOW}]})
+
+    def test_a_rebuild_opens_no_issue_and_does_not_restart_the_older_digest_soak(self):
+        existing = {"releases": [], "floating": {self.TAG: [{"digest": digest(1), "seen": self.OLD}]}}
+        rebuilt, events = ledger.update_image(existing, [self.TAG], lambda t: digest(2), NOW, rebuilds=True)
+        self.assertEqual(events, [])
+        self.assertEqual(
+            rebuilt["releases"], [{"version": self.TAG, "releaseTimestamp": self.OLD, "digest": digest(1)}]
+        )
+
+        # A third digest before the second has soaked leaves the second's clock alone.
+        later = "2026-12-04T08:00:00Z"
+        again = update(rebuilt, [self.TAG], lambda t: digest(3), "2026-11-25T08:00:00Z", rebuilds=True)
+        soaked = update(again, [self.TAG], lambda t: digest(3), later, rebuilds=True)
+        self.assertEqual(soaked["releases"], [{"version": self.TAG, "releaseTimestamp": NOW, "digest": digest(2)}])
+
+    def test_an_exact_entry_moves_into_the_history_when_the_image_switches(self):
+        moved_at = "2026-10-05T00:00:00Z"
+        exact = {"version": self.TAG, "releaseTimestamp": self.OLD, "digest": digest(1)}
+        exact["retagged"] = [{"from": digest(1), "to": digest(2), "seen": moved_at}]
+        result = update({"releases": [exact]}, [self.TAG], lambda t: digest(2), NOW, rebuilds=True)
+        self.assertEqual(
+            result["floating"][self.TAG],
+            [{"digest": digest(1), "seen": self.OLD}, {"digest": digest(2), "seen": moved_at}],
+        )
+        self.assertEqual(result["releases"], [{"version": self.TAG, "releaseTimestamp": moved_at, "digest": digest(2)}])
 
 
 class MoreUpdateImageTest(unittest.TestCase):
@@ -467,6 +557,18 @@ class RunTest(unittest.TestCase):
         )
         self.assertEqual(code, 1)
         self.assertIn("::error::ghcr.io/example/down", out)
+        (addition,) = commits[0]["variables"]["input"]["fileChanges"]["additions"]
+        self.assertEqual(addition["path"], "images/ghcr.io/example/app.json")
+
+    def test_a_login_registry_without_credentials_fails_closed_before_any_request(self):
+        routes, commits = self.routes()
+        with mock.patch.dict(ledger.os.environ, {"DOCKERHUB_USERNAME": "", "DOCKERHUB_TOKEN": ""}):
+            code, fake, out = self.run_ledger(
+                routes, images="dhi.io/redis rebuilds=soak\nghcr.io/example/app seed=github-releases:example/app\n"
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("::error::dhi.io/redis: dhi.io refuses anonymous tokens", out)
+        self.assertFalse(any("dhi.io/" in url and "api.github.com" not in url for _, url, _, _ in fake.calls))
         (addition,) = commits[0]["variables"]["input"]["fileChanges"]["additions"]
         self.assertEqual(addition["path"], "images/ghcr.io/example/app.json")
 

@@ -20,7 +20,8 @@ cooldown from DevSecNinja/.github ADR 0005.
 1. `.github/workflows/ledger.yml` runs every 6 hours (GitHub may run it less
    often, about twice a day on this repo, see "Schedule"). `scripts/ledger.py`
    lists the tags of every image in [`images.txt`](images.txt) with an
-   anonymous registry token, keeps only the tags its `tags=` filter allows,
+   anonymous registry token (dhi.io: a read-only token, see "Registries that
+   need a login"), keeps only the tags its `tags=` filter allows,
    reads the manifest digest of each new tag and re-checks the digest of the
    newest exact version tags (`recheck=`, default 20).
 2. It writes `images/<registry>/<repository>.json` on the **`data`** branch:
@@ -84,6 +85,15 @@ Rules:
   upstream can't re-point the release (the container tag itself can still
   move, which the retag check covers). The release list is read once per run
   that has new tags.
+- **Rebuilt version tags:** some publishers, such as Docker Hardened Images
+  (dhi.io), rebuild a version tag in place to ship security fixes, so a new
+  digest under `1.63.0-debian13` is routine there, not an alarm. With
+  `rebuilds=soak` in `images.txt`, every tag of the image is handled like a
+  floating tag: each digest is dated by its first sight, `releases` shows the
+  newest digest that is at least `soak-days` old, and no moved-tag issue is
+  opened. A rebuild never restarts the soak of an earlier digest, so Renovate
+  moves on to each rebuild once it has soaked. `recheck=` and `seed=` don't
+  apply to such an image (`seed=` is refused).
 - Signature and attestation tags (`sha256-<digest>[.sig|.att|.sbom]`) are not
   versions and are left out.
 - **Tag filter:** `tags=<regex>` in `images.txt` (anchored with `^` and `$`)
@@ -139,11 +149,36 @@ Renovate's custom datasource ignores the extra fields (`seed`, `immutable`,
   the newest 20 cover what it can pick. Raise `recheck=` for an image whose
   older tags matter.
 
+### Registries that need a login
+
+dhi.io refuses anonymous registry tokens, so the job reads a read-only Docker
+access token from two Actions secrets, `DOCKERHUB_USERNAME` and
+`DOCKERHUB_TOKEN` (`CREDENTIALS` in `scripts/ledger.py`). Use a personal access
+token with **Public Repo Read-only** permission. A token used only here can be
+revoked on its own.
+
+- The token goes only into the token request to the registry's own realm
+  (`https://dhi.io/token`). A challenge that names a realm on another host is
+  refused, and no other request carries it.
+- Without the secrets, every dhi.io image fails for the run with an error
+  that names the missing variables. Nothing is recorded or exposed for those
+  images, so Renovate gets no update for them (fails closed). The other
+  images are recorded as usual, and the run is marked failed.
+
+To set or rotate the token (`gh` prompts for each value):
+
+```sh
+gh secret set DOCKERHUB_USERNAME --repo DevSecNinja/image-release-ledger
+gh secret set DOCKERHUB_TOKEN --repo DevSecNinja/image-release-ledger
+```
+
 ## Limits and schedule
 
 - **Requests per run.** Each image costs its tag-list pages, a manifest
   request per new tag, one per re-checked version tag (newest 20) and one per
-  floating tag. For the 16 truenas-apps images that is about 360 manifest
+  floating tag. Every filtered tag of a `rebuilds=soak` image counts as a
+  floating tag, so give those images a tight `tags=` filter. For the 16
+  truenas-apps images that is about 360 manifest
   requests a run instead of about 1,660 when every tag was re-checked.
 - **Pacing.** Registry requests are sequential, with a 0.1 s pause between
   them.
@@ -154,8 +189,7 @@ Renovate's custom datasource ignores the extra fields (`seed`, `immutable`,
   at 60 s. ghcr.io names its limit, 44,000 requests a minute, only in the
   response body. If the registry still refuses, the image fails for the run,
   and the run skips the remaining images on that registry rather than add
-  load (fails closed). An anonymous token that expires mid-run is renewed
-  once.
+  load (fails closed). A token that expires mid-run is renewed once.
 - **Schedule.** GitHub delays scheduled workflows on quiet repositories: the
   6-hourly cron has run about every 12 hours here. That only delays new tags
   becoming visible; it never shortens a soak.
@@ -163,9 +197,12 @@ Renovate's custom datasource ignores the extra fields (`seed`, `immutable`,
 ## Adding an image
 
 Add a line to `images.txt` (with a `seed=` source if the project publishes
-GitHub releases, and a `tags=` filter if it publishes many tags Renovate
-doesn't need), then point the image's Renovate rule at `custom.first-seen`.
+GitHub releases, a `tags=` filter if it publishes many tags Renovate
+doesn't need, and `rebuilds=soak` if the publisher rebuilds version tags in
+place), then point the image's Renovate rule at `custom.first-seen`.
 Docker Hub images don't belong here: Renovate already has their release dates.
+An image is first seen when it is added, so without a seed Renovate gets no
+update for it until `soak-days` after the first run.
 
 ## Development
 
