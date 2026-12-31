@@ -27,6 +27,11 @@ The files live on the `data` branch. Rules:
   (images.txt option, default 14), dated by that digest's first sight; with no
   such digest the tag is left out. Renovate therefore only ever sees soaked
   digests for these tags.
+- `rebuilds=soak` (images.txt option) is for publishers that rebuild their
+  version tags in place, such as Docker Hardened Images (dhi.io). Every tag of
+  such an image is handled like a floating tag: each new digest soaks
+  `soak-days` from its first sight and a rebuild opens no moved-tag issue, so
+  Renovate gets the newest soaked rebuild instead of the first digest forever.
 - Signature and attestation tags (sha256-<digest>[.sig|.att|.sbom]) are not
   versions and are left out.
 - `tags=<regex>` (images.txt option, anchored with ^ and $) limits an image to
@@ -41,6 +46,10 @@ The files live on the `data` branch. Rules:
   names a `seed=github-releases:<owner>/<repo>` source do its existing tags
   take the date of the matching GitHub release instead (never later than now),
   marked "seed": "github-release". Every tag seen after that is first-seen.
+
+Registries in CREDENTIALS (dhi.io) refuse anonymous tokens. Their read-only
+credentials come from the environment and are sent only to that registry's own
+token endpoint; without them the registry's images fail for the run.
 
 Commits go to the data branch through GraphQL createCommitOnBranch with the
 workflow's GITHUB_TOKEN, so GitHub signs them. Stdlib only.
@@ -95,6 +104,9 @@ DEFAULT_RETRY_SECONDS = 5
 MAX_RETRY_SECONDS = 60
 # Pause between registry requests, so a run never bursts.
 PACE_SECONDS = 0.1
+# Registries without anonymous pull tokens: host -> environment variables of
+# the username and the read-only access token.
+CREDENTIALS = {"dhi.io": ("DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN")}
 
 Response = tuple[int, dict[str, str], bytes]
 Transport = Callable[[str, str, dict[str, str], bytes | None], Response]
@@ -108,12 +120,36 @@ class RegistryBusy(LedgerError):
     """The registry still rate-limits or fails after every retry."""
 
 
+class SafeRedirect(urllib.request.HTTPRedirectHandler):
+    """Redirects that can't leak credentials.
+
+    urllib copies every request header, Authorization included, to the
+    redirect target. Basic credentials never follow a redirect, no redirect may
+    leave HTTPS, and a bearer token is dropped when the redirect changes host.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        if not target.startswith("https://"):
+            raise LedgerError(f"refusing redirect from {req.full_url} to non-HTTPS {target}")
+        auth = req.get_header("Authorization", "")
+        if auth.lower().startswith("basic"):
+            raise LedgerError(f"refusing to send credentials along a redirect from {req.full_url}")
+        new = super().redirect_request(req, fp, code, msg, headers, target)
+        if new is not None and urllib.parse.urlsplit(target).netloc != urllib.parse.urlsplit(req.full_url).netloc:
+            new.remove_header("Authorization")
+        return new
+
+
+OPENER = urllib.request.build_opener(SafeRedirect())
+
+
 def urllib_transport(method: str, url: str, headers: dict[str, str], data: bytes | None) -> Response:
     if not url.startswith("https://"):
         raise LedgerError(f"refusing non-HTTPS URL {url}")
     request = urllib.request.Request(url, data=data, method=method, headers={"User-Agent": USER_AGENT, **headers})
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
+        with OPENER.open(request, timeout=30) as response:
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
     except urllib.error.HTTPError as error:
         return error.code, {k.lower(): v for k, v in error.headers.items()}, error.read()
@@ -137,10 +173,13 @@ def parse_images(text: str) -> list[dict]:
         image = {"name": name, "host": match["host"], "repo": match["repo"], "seed": None, "tags": None}
         image["soak_days"] = DEFAULT_SOAK_DAYS
         image["recheck"] = DEFAULT_RECHECK
+        image["rebuilds"] = False
         for option in options:
             key, _, value = option.partition("=")
             if key == "seed" and SEED.match(value):
                 image["seed"] = SEED.match(value)["repo"]
+            elif key == "rebuilds" and value == "soak":
+                image["rebuilds"] = True
             elif key == "soak-days" and SOAK.match(value):
                 image["soak_days"] = int(value)
             elif key == "recheck" and SOAK.match(value):
@@ -149,6 +188,9 @@ def parse_images(text: str) -> list[dict]:
                 image["tags"] = tag_filter(value, number)
             else:
                 raise LedgerError(f"images.txt line {number}: unknown option {option!r}")
+        if image["rebuilds"] and image["seed"]:
+            # Seeds date exact version tags only, and rebuilds=soak has none.
+            raise LedgerError(f"images.txt line {number}: seed= has no effect with rebuilds=soak")
         images.append(image)
     return images
 
@@ -216,7 +258,7 @@ def retryable(status: int) -> bool:
 
 
 class Registry:
-    """OCI distribution API with anonymous bearer tokens, paced and with bounded retries."""
+    """OCI distribution API with bearer tokens (anonymous unless `credentials` are given), paced and with bounded retries."""
 
     def __init__(
         self,
@@ -225,12 +267,14 @@ class Registry:
         sleep: Callable[[float], None] = time.sleep,
         pace: float | None = None,
         jitter: Callable[[], float] = random.random,
+        credentials: tuple[str, str] | None = None,
     ):
         self.transport = transport
         self.host = host
         self.sleep = sleep
         self.pace = PACE_SECONDS if pace is None else pace
         self.jitter = jitter
+        self.credentials = credentials
         self.sent = 0
         self.tokens: dict[str, str] = {}
 
@@ -254,7 +298,15 @@ class Registry:
         if not challenge.lower().startswith("bearer") or not realm.startswith("https://"):
             raise LedgerError(f"{self.host}/{repo}: unsupported auth challenge {challenge!r}")
         params.setdefault("scope", f"repository:{repo}:pull")
-        status, _, body = self._send("GET", f"{realm}?{urllib.parse.urlencode(params)}", {})
+        headers = {}
+        if self.credentials:
+            # Only the registry's own token endpoint gets the credentials, never
+            # a realm on another host that a response could point us to.
+            if urllib.parse.urlsplit(realm).netloc != self.host:
+                raise LedgerError(f"{self.host}/{repo}: token realm {realm!r} is not on {self.host}")
+            basic = base64.b64encode(":".join(self.credentials).encode()).decode()
+            headers["Authorization"] = f"Basic {basic}"
+        status, _, body = self._send("GET", f"{realm}?{urllib.parse.urlencode(params)}", headers)
         if status != 200:
             raise LedgerError(f"{self.host}/{repo}: token request failed with HTTP {status}")
         payload = json.loads(body)
@@ -267,7 +319,7 @@ class Registry:
         auth = {"Authorization": f"Bearer {self.tokens[repo]}"} if repo in self.tokens else {}
         status, response_headers, body = self._send(method, url, {**headers, **auth})
         if status == 401 and not renewed:
-            # No token yet, or an anonymous token that expired during a long run: fetch one, once.
+            # No token yet, or a token that expired during a long run: fetch one, once.
             self.tokens[repo] = self._token(repo, response_headers.get("www-authenticate", ""))
             return self._request(method, url, repo, headers, renewed=True)
         return status, response_headers, body
@@ -295,6 +347,18 @@ class Registry:
         return digest
 
 
+def registry_credentials(host: str, environ: dict[str, str] | None = None) -> tuple[str, str] | None:
+    """The (username, token) for a registry in CREDENTIALS; None for an anonymous one."""
+    names = CREDENTIALS.get(host)
+    if names is None:
+        return None
+    env = os.environ if environ is None else environ
+    username, token = (env.get(name, "") for name in names)
+    if not username or not token:
+        raise LedgerError(f"{host} refuses anonymous tokens: set {names[0]} and {names[1]}")
+    return username, token
+
+
 def shift(timestamp: str, days: int) -> str:
     """`timestamp` (YYYY-MM-DDTHH:MM:SSZ) moved back by `days`."""
     moment = datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
@@ -310,31 +374,44 @@ def update_image(
     source_url: str | None = None,
     soak_days: int = DEFAULT_SOAK_DAYS,
     recheck: int = DEFAULT_RECHECK,
+    rebuilds: bool = False,
 ) -> tuple[dict, list[dict]]:
     """The image's new ledger and its new retag events.
 
     New tags, the newest `recheck` known exact version tags and floating tags
     are looked up; nothing else. `releases_info` maps a tag to its GitHub
     release ({"published_at", "immutable"}); its date seeds tags only for a
-    new image (`existing` None).
+    new image (`existing` None). With `rebuilds` every tag is a floating tag.
     """
+
+    def exact(tag: str) -> bool:
+        return not rebuilds and bool(VERSION_TAG.match(tag))
+
     tags = [t for t in tags if not ARTIFACT_TAG.match(t)]
     releases = {}
     floating = copy.deepcopy((existing or {}).get("floating", {}))
     for r in copy.deepcopy((existing or {}).get("releases", [])):
         if ARTIFACT_TAG.match(r["version"]):
             continue
-        if VERSION_TAG.match(r["version"]):
+        if exact(r["version"]):
             releases[r["version"]] = r
         elif r["version"] not in floating:
-            # An entry written before floating tags had a history.
-            floating[r["version"]] = [{"digest": r["digest"], "seen": r["releaseTimestamp"]}]
+            # An entry written before floating tags had a history, or an exact
+            # tag of an image that has since switched to rebuilds=soak.
+            history = [{"digest": r["digest"], "seen": r["releaseTimestamp"]}]
+            history += [{"digest": m["to"], "seen": m["seen"]} for m in r.get("retagged", [])]
+            floating[r["version"]] = history
+    for tag in [t for t in floating if exact(t)]:
+        # The image dropped rebuilds=soak: an exact tag keeps one digest, so its
+        # history goes. A soaked tag stays frozen at the digest `releases`
+        # already exposed; an unsoaked one is first seen again on this run.
+        del floating[tag]
     seeding = existing is None
     current = set(tags)
     events: list[dict] = []
-    known = sorted((t for t in tags if VERSION_TAG.match(t) and t in releases), key=version_key)
+    known = sorted((t for t in tags if exact(t) and t in releases), key=version_key)
     rechecked = set(known[-recheck:]) if recheck else set()
-    for tag in (t for t in tags if VERSION_TAG.match(t)):
+    for tag in (t for t in tags if exact(t)):
         entry = releases.get(tag)
         if entry is not None:
             entry.pop("isDeprecated", None)
@@ -374,7 +451,7 @@ def update_image(
             h["seen"] = first_seen[h["digest"]]
     cutoff = shift(now, soak_days)
     exposed = []
-    for tag in sorted(floating.keys() | {t for t in current if not VERSION_TAG.match(t)}):
+    for tag in sorted(floating.keys() | {t for t in current if not exact(t)}):
         history = floating.setdefault(tag, [])
         if tag in current:
             digest = digest_of(tag)
@@ -532,7 +609,7 @@ def run(images: list[dict], github: GitHub, transport: Transport, branch: str, n
         try:
             stored = github.read_file(branch, path)
             existing = keep_ledger(stored, image.get("tags"))
-            registry = Registry(transport, image["host"])
+            registry = Registry(transport, image["host"], credentials=registry_credentials(image["host"]))
             tags = keep_tags(registry.tags(image["repo"]), image.get("tags"))
             known = {r["version"] for r in (existing or {}).get("releases", [])}
             known |= set((existing or {}).get("floating", {}))
@@ -544,7 +621,15 @@ def run(images: list[dict], github: GitHub, transport: Transport, branch: str, n
                 return registry.digest(repo, tag)
 
             ledger, image_events = update_image(
-                existing, tags, digest_of, now, info, source, image["soak_days"], image.get("recheck", DEFAULT_RECHECK)
+                existing,
+                tags,
+                digest_of,
+                now,
+                info,
+                source,
+                image["soak_days"],
+                image.get("recheck", DEFAULT_RECHECK),
+                image.get("rebuilds", False),
             )
         except (LedgerError, ValueError, KeyError, OSError) as error:
             if isinstance(error, RegistryBusy):

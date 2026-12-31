@@ -33,4 +33,9 @@ jobs:
       - name: Record new tags on the data branch
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # Read-only Docker access token for dhi.io, which refuses anonymous
+          # pulls. ledger.py sends it only to https://dhi.io/token; without
+          # it the dhi.io images fail and record nothing (fails closed).
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: python3 scripts/ledger.py --apply
