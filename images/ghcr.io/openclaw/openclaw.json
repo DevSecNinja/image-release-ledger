@@ -1003,6 +1003,17 @@
       "version": "2026.12.24",
       "releaseTimestamp": "2026-12-30T19:44:18Z",
       "digest": "sha256:64a7b4e0aea60590a18c7c9d4361985adada95776f295b78c30b3cb457f55017"
+    },
+    {
+      "version": "2026.11.36",
+      "releaseTimestamp": "2026-12-31T19:59:22Z",
+      "digest": "sha256:1e404ecf753e104d222ad30dd29a80690aba70e13febe068299da8b72e5f3d75"
+    },
+    {
+      "version": "2026.12.25",
+      "releaseTimestamp": "2026-12-31T19:59:22Z",
+      "digest": "sha256:2bff523f847331eff41c8ab54d73fe4d98e6acd63047e9ece31dc2eab06e7eba",
+      "immutable": false
     }
   ]
 }
