@@ -401,6 +401,11 @@ def update_image(
             history = [{"digest": r["digest"], "seen": r["releaseTimestamp"]}]
             history += [{"digest": m["to"], "seen": m["seen"]} for m in r.get("retagged", [])]
             floating[r["version"]] = history
+    for tag in [t for t in floating if exact(t)]:
+        # The image dropped rebuilds=soak: an exact tag keeps one digest, so its
+        # history goes. A soaked tag stays frozen at the digest `releases`
+        # already exposed; an unsoaked one is first seen again on this run.
+        del floating[tag]
     seeding = existing is None
     current = set(tags)
     events: list[dict] = []

@@ -93,7 +93,9 @@ Rules:
   newest digest that is at least `soak-days` old, and no moved-tag issue is
   opened. A rebuild never restarts the soak of an earlier digest, so Renovate
   moves on to each rebuild once it has soaked. `recheck=` and `seed=` don't
-  apply to such an image (`seed=` is refused).
+  apply to such an image (`seed=` is refused). Removing the option later
+  freezes each tag at the digest it last exposed, and a tag that had nothing
+  exposed yet counts as first seen again.
 - Signature and attestation tags (`sha256-<digest>[.sig|.att|.sbom]`) are not
   versions and are left out.
 - **Tag filter:** `tags=<regex>` in `images.txt` (anchored with `^` and `$`)

@@ -454,6 +454,26 @@ class RebuildsTest(unittest.TestCase):
         )
         self.assertEqual(result["releases"], [{"version": self.TAG, "releaseTimestamp": moved_at, "digest": digest(2)}])
 
+    def test_dropping_rebuilds_freezes_the_soaked_digest_without_duplicates(self):
+        history = [{"digest": digest(1), "seen": self.OLD}, {"digest": digest(2), "seen": NOW}]
+        soaked = update(
+            {"releases": [], "floating": {self.TAG: history}}, [self.TAG], lambda t: digest(2), NOW, rebuilds=True
+        )
+        exact = update(soaked, [self.TAG, "9.0.0-debian13"], lambda t: digest(3), NOW)
+        self.assertEqual(
+            exact["releases"],
+            [
+                {
+                    "version": self.TAG,
+                    "releaseTimestamp": self.OLD,
+                    "digest": digest(1),
+                    "retagged": [{"from": digest(1), "to": digest(3), "seen": NOW}],
+                },
+                {"version": "9.0.0-debian13", "releaseTimestamp": NOW, "digest": digest(3)},
+            ],
+        )
+        self.assertNotIn("floating", exact)
+
 
 class MoreUpdateImageTest(unittest.TestCase):
     def test_new_tags_record_the_release_immutable_flag(self):
