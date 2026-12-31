@@ -1,0 +1,8 @@
+# Git repositories whose default-branch HEAD commits are recorded with a
+# first-seen date (git/github.com/<owner>/<repo>.json), so Renovate can soak
+# commit-pinned dependencies with minimumReleaseAge. One per line:
+# github.com/<owner>/<repo>. The consumer pins the commit SHA and a
+# `# renovate: firstSeen=YYYY.MM.DD.HHMMSS` version next to it
+# (DevSecNinja/ai-toolkit apm.yml and renovate.json5).
+github.com/github/awesome-copilot
+github.com/cloudflare/security-audit-skill
