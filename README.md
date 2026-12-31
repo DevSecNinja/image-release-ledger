@@ -108,6 +108,12 @@ Rules:
   then, so a filter change can only lengthen a soak. The pattern can't contain
   spaces or `#`.
 - A tag that disappears from the registry stays, marked `isDeprecated`.
+- **Withheld tags:** a registry can list a tag but refuse its manifest. dhi.io
+  serves end-of-life versions such as `python:3.9-debian13` only with a paid
+  Extended Lifecycle Support add-on. When a manifest request still gets 401,
+  403 or 404 after a fresh token, the same token lists the repository again.
+  If that works, the tag is skipped for the run with a warning and handled
+  like a tag that disappeared. If it doesn't, the image fails (fails closed).
 - **Seed:** only when an image is added, its existing tags take the date of
   the matching GitHub release (`seed=github-releases:<owner>/<repo>` in
   `images.txt`), never later than the first run, and are marked
