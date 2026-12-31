@@ -1,0 +1,67 @@
+# Template: config-sync creates this file once and never overwrites it, so it
+# holds this repo's own hooks. Include only the hooks that match your stack.
+#
+# The shared commands (actionlint, zizmor, yamlfmt, yamllint, shellcheck, shfmt,
+# dprint, gitleaks, cocogitto and the pre-push conflict check) live in
+# .lefthook/shared.toml, which config-sync overwrites on every sync. lefthook
+# applies it after this file, so a key it sets wins over the same key here;
+# don't redefine a shared command. To turn one off or narrow it, set only the
+# keys the shared file leaves unset, under the same command name:
+#
+# [pre-commit.commands.shfmt]
+# skip = true
+#
+# [pre-commit.commands.shellcheck]
+# exclude = ["vendor/**"]
+#
+# See "Shared hooks" in config-sync/templates/README.md in DevSecNinja/.github.
+extends = [".lefthook/shared.toml"]
+
+[pre-commit]
+parallel = true
+
+[pre-commit.commands.checkov]
+run = "mise exec -- checkov --skip-download -d ."
+
+[pre-commit.commands.trivy]
+run = "mise exec -- trivy fs --scanners misconfig,secret ."
+
+# Test hooks: run only the tests affected by the staged files, fall back to the
+# full suite for config and shared paths, and leave the full suite to CI. See
+# docs/design-decisions/0016-scoped-pre-commit-tests.md in DevSecNinja/.github.
+# Uncomment the block for your runner. A scoped command passes no tests when
+# nothing is related, so it allows an empty selection; the *-full command
+# catches config, lockfile and tool-pin changes.
+#
+# [pre-commit.commands.vitest]
+# run = "timeout 300 npx --no-install vitest related --run --passWithNoTests {staged_files}"
+# glob = ["*.{js,jsx,ts,tsx,mjs,cjs,vue}"]
+#
+# [pre-commit.commands.vitest-full]
+# run = "timeout 300 npx --no-install vitest run"
+# # Add the setupFiles and shared test helpers your Vitest config uses.
+# glob = ["vitest.config.*", "vite.config.*", "vitest.setup.*", "test/setup.*", "tests/setup.*", "tsconfig*.json", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", ".mise.toml", "mise.toml"]
+#
+# [pre-commit.commands.jest]
+# run = "timeout 300 npx --no-install jest --findRelatedTests --passWithNoTests {staged_files}"
+# glob = ["*.{js,jsx,ts,tsx}"]
+#
+# [pre-commit.commands.jest-full]
+# run = "timeout 300 npx --no-install jest"
+# glob = ["jest.config.*", "babel.config.*", "tsconfig*.json", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", ".mise.toml", "mise.toml"]
+#
+# Go's test cache reruns only the packages whose inputs changed, including the
+# packages that import a changed one, so `go test ./...` is already scoped.
+#
+# [pre-commit.commands.go-test]
+# run = "timeout 300 mise exec -- go test ./..."
+# glob = ["*.go", "go.mod", "go.sum", "testdata/**", ".mise.toml", "mise.toml"]
+#
+# Runners without their own selection (bats, unittest, pytest, Pester) call a
+# repo-local mapper that follows the contract in ADR 0016. Its glob lists the
+# sources and tests plus every fallback path (manifests, lockfiles, tool pins,
+# runner config), so the mapper sees those changes and runs the full suite.
+#
+# [pre-commit.commands.tests]
+# run = "bash scripts/lefthook-tests.sh {staged_files}"
+# glob = ["src/**", "tests/**", "conftest.py", "*/conftest.py", "pyproject.toml", "uv.lock", "requirements*.txt", ".python-version", ".mise.toml", "mise.toml"]
