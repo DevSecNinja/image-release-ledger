@@ -1,0 +1,11 @@
+{
+  "releases": [],
+  "floating": {
+    "1.159.0-debian13": [
+      {
+        "digest": "sha256:2fb7a517301aa9c9b071587e5fef76469a1074d2b132f033cb4c5a35f026ac9d",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ]
+  }
+}

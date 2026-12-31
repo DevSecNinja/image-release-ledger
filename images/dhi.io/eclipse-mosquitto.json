@@ -1,0 +1,11 @@
+{
+  "releases": [],
+  "floating": {
+    "2.1.4-debian13": [
+      {
+        "digest": "sha256:4a1bda899a1de617cd690662f6bed5336fda0e311d8615ad11abdaf8dfadde18",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ]
+  }
+}

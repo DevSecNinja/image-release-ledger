@@ -1,0 +1,29 @@
+{
+  "releases": [],
+  "floating": {
+    "7.4.12-debian13": [
+      {
+        "digest": "sha256:2258a9ca00d7ee278e9c3f5a5b26de4200beaab434f0119c0f5014c55bae88f2",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ],
+    "8.10.5-debian13": [
+      {
+        "digest": "sha256:c9f89bee5f34a20917ad9cc22d0a3ee137a2cce54d6a908ef06014aec8c3d341",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ],
+    "8.12.2-debian13": [
+      {
+        "digest": "sha256:29b46b82ee3b4b05178abb98bcda4f34dc7d40a932c137fb37e9d64f1853063e",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ],
+    "8.8.6-debian13": [
+      {
+        "digest": "sha256:a72674e12778a3606048800f41598863ce8faf3fa65cc225bc2fdd213a1434a9",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ]
+  }
+}

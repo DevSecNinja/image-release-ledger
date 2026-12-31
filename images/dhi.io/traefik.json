@@ -1,0 +1,17 @@
+{
+  "releases": [],
+  "floating": {
+    "3.7.23-debian13": [
+      {
+        "digest": "sha256:bd055aae0a015fe94683f3f808a615ebe1191912db80a3f5b1e89acc6f4730be",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ],
+    "3.8.3-debian13": [
+      {
+        "digest": "sha256:620c27dff9211eceebe4a9ab5a59026a5031a7794a18eb5967ac6418f9a0a090",
+        "seen": "2026-12-31T22:17:11Z"
+      }
+    ]
+  }
+}
