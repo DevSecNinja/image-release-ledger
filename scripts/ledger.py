@@ -107,6 +107,9 @@ PACE_SECONDS = 0.1
 # Registries without anonymous pull tokens: host -> environment variables of
 # the username and the read-only access token.
 CREDENTIALS = {"dhi.io": ("DOCKERHUB_USERNAME", "DOCKERHUB_TOKEN")}
+# The token challenge of a registry that sometimes answers 401 without one:
+# dhi.io does so once a pull token expires during a long run.
+KNOWN_CHALLENGES = {"dhi.io": 'Bearer realm="https://dhi.io/token",service="registry.docker.io"'}
 
 Response = tuple[int, dict[str, str], bytes]
 Transport = Callable[[str, str, dict[str, str], bytes | None], Response]
@@ -320,7 +323,8 @@ class Registry:
         status, response_headers, body = self._send(method, url, {**headers, **auth})
         if status == 401 and not renewed:
             # No token yet, or a token that expired during a long run: fetch one, once.
-            self.tokens[repo] = self._token(repo, response_headers.get("www-authenticate", ""))
+            challenge = response_headers.get("www-authenticate", "") or KNOWN_CHALLENGES.get(self.host, "")
+            self.tokens[repo] = self._token(repo, challenge)
             return self._request(method, url, repo, headers, renewed=True)
         return status, response_headers, body
 
