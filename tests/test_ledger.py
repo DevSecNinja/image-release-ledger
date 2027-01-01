@@ -688,15 +688,17 @@ class RunTest(unittest.TestCase):
 
     def test_a_withheld_tag_is_skipped_with_a_warning_and_the_rest_is_recorded(self):
         routes, commits = self.routes()
-        routes[("HEAD", f"{REG}/manifests/1.0.0")] = (404, {}, b"")
+        # 1.0.0 is read before 1.1.0 turns out withheld, so the recomputation
+        # must take its digest from the cache instead of reading it again.
+        routes[("HEAD", f"{REG}/manifests/1.1.0")] = (404, {}, b"")
         routes[("GET", f"{REG}/tags/list?n=1")] = tags_route(["1.0.0"])
         code, fake, out = self.run_ledger(routes, images="ghcr.io/example/app\n")
         self.assertEqual(code, 0)
-        self.assertIn("::warning::ghcr.io/example/app: skipped 1.0.0", out)
+        self.assertIn("::warning::ghcr.io/example/app: skipped 1.1.0", out)
         (addition,) = commits[0]["variables"]["input"]["fileChanges"]["additions"]
         written = json.loads(base64.b64decode(addition["contents"]))
-        self.assertEqual([r["version"] for r in written["releases"]], ["1.1.0"])
-        self.assertEqual(fake.heads().count(f"{REG}/manifests/1.1.0"), 1)
+        self.assertEqual([r["version"] for r in written["releases"]], ["1.0.0"])
+        self.assertEqual(fake.heads().count(f"{REG}/manifests/1.0.0"), 1)
 
     def test_commits_good_images_signed_on_the_data_branch_and_fails_for_broken_ones(self):
         routes, commits = self.routes()
