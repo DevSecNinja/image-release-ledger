@@ -1020,6 +1020,12 @@
       "releaseTimestamp": "2027-01-01T07:15:50Z",
       "digest": "sha256:3769edc15332de597516537340d26577b47ffdc10b39983243740467125272da",
       "immutable": false
+    },
+    {
+      "version": "2026.12.27",
+      "releaseTimestamp": "2027-01-01T20:08:35Z",
+      "digest": "sha256:d79d3e568b873ffb5980f8938b0eb21cd9082bde30104c8d057a6143971e8033",
+      "immutable": false
     }
   ]
 }
