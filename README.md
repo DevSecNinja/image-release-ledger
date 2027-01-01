@@ -1,4 +1,4 @@
-# image-release-ledger
+# release-ledger
 
 First-seen release timestamps for container images and git repository HEAD
 commits, consumed by Renovate's `minimumReleaseAge`.
@@ -219,8 +219,8 @@ revoked on its own.
 To set or rotate the token (`gh` prompts for each value):
 
 ```sh
-gh secret set DOCKERHUB_USERNAME --repo DevSecNinja/image-release-ledger
-gh secret set DOCKERHUB_TOKEN --repo DevSecNinja/image-release-ledger
+gh secret set DOCKERHUB_USERNAME --repo DevSecNinja/release-ledger
+gh secret set DOCKERHUB_TOKEN --repo DevSecNinja/release-ledger
 ```
 
 ## Limits and schedule
@@ -265,5 +265,5 @@ Python 3.11+ (the runner's `python3`), stdlib only.
 
 ```sh
 python3 -m unittest discover -s tests
-GITHUB_TOKEN=… GITHUB_REPOSITORY=DevSecNinja/image-release-ledger python3 scripts/ledger.py   # dry run
+GITHUB_TOKEN=… GITHUB_REPOSITORY=DevSecNinja/release-ledger python3 scripts/ledger.py   # dry run
 ```
