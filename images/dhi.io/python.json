@@ -1,0 +1,41 @@
+{
+  "releases": [],
+  "floating": {
+    "3.10-debian13": [
+      {
+        "digest": "sha256:3141c569f184d8d71342512ba27042443e3665a80878ec7b4f3fc897197ec6ff",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ],
+    "3.11-debian13": [
+      {
+        "digest": "sha256:055b981eae3b7494dd3624c9164d9e45587d9b00b5b8650d396c08f3037979e5",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ],
+    "3.12-debian13": [
+      {
+        "digest": "sha256:60d1527fb7597bda55db110a49f0f0ab1dd97759b8c75557ec3d368acf72d948",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ],
+    "3.13-debian13": [
+      {
+        "digest": "sha256:8832e7cf4c5b0dbbc160aaa37cb174facbcd1a2a0adc29ba62e41da31efd1c06",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ],
+    "3.14-debian13": [
+      {
+        "digest": "sha256:1032f0ddfda0929b0758c0fb2560295ea9776cf1e54d75c5f9102f0a1bdaf773",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ],
+    "3.15-debian13": [
+      {
+        "digest": "sha256:b4f7d664c50bffe12d36d597ad8e8ac4e61c51926236b2cfa3a8a6d8e4bdf789",
+        "seen": "2027-01-01T11:22:35Z"
+      }
+    ]
+  }
+}
