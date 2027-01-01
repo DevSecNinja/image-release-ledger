@@ -85,7 +85,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 API = "https://api.github.com"
-USER_AGENT = "image-release-ledger"
+USER_AGENT = "release-ledger"
 MANIFEST_ACCEPT = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
 # An explicit registry host (with a dot) and a path without empty or relative
 # segments. Docker Hub images have native release dates and are refused.
