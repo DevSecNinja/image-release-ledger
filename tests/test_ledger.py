@@ -302,6 +302,37 @@ class CredentialsTest(unittest.TestCase):
         with self.assertRaisesRegex(ledger.LedgerError, "HTTP 401"):
             registry.digest("python", "3.14-debian13")
 
+    def withholding(self, listing_status):
+        calls = []
+
+        def transport(method, url, headers, data):
+            calls.append((method, url))
+            if url.startswith("https://dhi.io/token?"):
+                return 200, {}, b'{"token": "fresh"}'
+            if "/tags/list" in url:
+                return (200, {}, b'{"tags": ["3.14-debian13"]}') if listing_status == 200 else (listing_status, {}, b"")
+            if url.endswith("/3.9-debian13"):
+                return 401, {}, b""
+            return manifest(6)
+
+        return ledger.Registry(transport, "dhi.io", credentials=("ninja", "secret")), calls
+
+    def test_a_tag_withheld_from_a_token_that_still_lists_the_repository_is_unavailable(self):
+        registry, calls = self.withholding(200)
+        registry.tokens["python"] = "fresh"
+        with self.assertRaises(ledger.TagUnavailable) as raised:
+            registry.digest("python", "3.9-debian13")
+        self.assertEqual(raised.exception.tag, "3.9-debian13")
+        self.assertIn(("GET", "https://dhi.io/v2/python/tags/list?n=1"), calls)
+        self.assertEqual(registry.digest("python", "3.14-debian13"), digest(6))
+
+    def test_a_401_with_a_token_that_cannot_list_the_repository_fails_closed(self):
+        registry, _ = self.withholding(401)
+        registry.tokens["python"] = "fresh"
+        with self.assertRaises(ledger.LedgerError) as raised:
+            registry.digest("python", "3.9-debian13")
+        self.assertNotIsInstance(raised.exception, ledger.TagUnavailable)
+
     def test_a_registry_that_needs_a_login_fails_without_one(self):
         self.assertIsNone(ledger.registry_credentials("ghcr.io", {}))
         self.assertEqual(
@@ -654,6 +685,20 @@ class RunTest(unittest.TestCase):
         self.assertFalse(any("dhi.io/" in url and "api.github.com" not in url for _, url, _, _ in fake.calls))
         (addition,) = commits[0]["variables"]["input"]["fileChanges"]["additions"]
         self.assertEqual(addition["path"], "images/ghcr.io/example/app.json")
+
+    def test_a_withheld_tag_is_skipped_with_a_warning_and_the_rest_is_recorded(self):
+        routes, commits = self.routes()
+        # 1.0.0 is read before 1.1.0 turns out withheld, so the recomputation
+        # must take its digest from the cache instead of reading it again.
+        routes[("HEAD", f"{REG}/manifests/1.1.0")] = (404, {}, b"")
+        routes[("GET", f"{REG}/tags/list?n=1")] = tags_route(["1.0.0"])
+        code, fake, out = self.run_ledger(routes, images="ghcr.io/example/app\n")
+        self.assertEqual(code, 0)
+        self.assertIn("::warning::ghcr.io/example/app: skipped 1.1.0", out)
+        (addition,) = commits[0]["variables"]["input"]["fileChanges"]["additions"]
+        written = json.loads(base64.b64decode(addition["contents"]))
+        self.assertEqual([r["version"] for r in written["releases"]], ["1.0.0"])
+        self.assertEqual(fake.heads().count(f"{REG}/manifests/1.0.0"), 1)
 
     def test_commits_good_images_signed_on_the_data_branch_and_fails_for_broken_ones(self):
         routes, commits = self.routes()

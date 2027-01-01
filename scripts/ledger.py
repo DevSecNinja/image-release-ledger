@@ -123,6 +123,14 @@ class RegistryBusy(LedgerError):
     """The registry still rate-limits or fails after every retry."""
 
 
+class TagUnavailable(LedgerError):
+    """A listed tag whose manifest the registry withholds, while the same token still reads the repository."""
+
+    def __init__(self, tag: str, message: str):
+        super().__init__(message)
+        self.tag = tag
+
+
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
     """Redirects that can't leak credentials.
 
@@ -346,9 +354,21 @@ class Registry:
         url = f"https://{self.host}/v2/{repo}/manifests/{urllib.parse.quote(tag, safe='')}"
         status, headers, _ = self._request("HEAD", url, repo, {"Accept": MANIFEST_ACCEPT})
         digest = headers.get("docker-content-digest", "")
-        if status != 200 or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
-            raise LedgerError(f"{self.host}/{repo}:{tag}: no manifest digest (HTTP {status})")
-        return digest
+        if status == 200 and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            return digest
+        message = f"{self.host}/{repo}:{tag}: no manifest digest (HTTP {status})"
+        if status in (401, 403, 404) and self._readable(repo):
+            # The token was just renewed and still reads the repository, so the
+            # registry withholds this one tag: gone, or an entitlement we don't
+            # have (dhi.io serves end-of-life versions only with a paid add-on).
+            raise TagUnavailable(tag, message)
+        raise LedgerError(message)
+
+    def _readable(self, repo: str) -> bool:
+        """Whether the current token still lists the repository's tags."""
+        url = f"https://{self.host}/v2/{repo}/tags/list?n=1"
+        status, _, _ = self._request("GET", url, repo, {"Accept": "application/json"}, renewed=True)
+        return status == 200
 
 
 def registry_credentials(host: str, environ: dict[str, str] | None = None) -> tuple[str, str] | None:
@@ -621,20 +641,33 @@ def run(images: list[dict], github: GitHub, transport: Transport, branch: str, n
             info = github.releases(image["seed"]) if image["seed"] and new_tags else None
             source = f"https://github.com/{image['seed']}" if image["seed"] else None
 
-            def digest_of(tag: str, registry: Registry = registry, repo: str = image["repo"]) -> str:
-                return registry.digest(repo, tag)
+            digests: dict[str, str] = {}
 
-            ledger, image_events = update_image(
-                existing,
-                tags,
-                digest_of,
-                now,
-                info,
-                source,
-                image["soak_days"],
-                image.get("recheck", DEFAULT_RECHECK),
-                image.get("rebuilds", False),
-            )
+            def digest_of(tag: str, registry: Registry = registry, repo: str = image["repo"]) -> str:
+                if tag not in digests:
+                    digests[tag] = registry.digest(repo, tag)
+                return digests[tag]
+
+            # A withheld tag is left out as if the registry had dropped it, and
+            # the image is computed again without it (digests are cached).
+            withheld: list[str] = []
+            while True:
+                try:
+                    ledger, image_events = update_image(
+                        existing,
+                        [t for t in tags if t not in withheld],
+                        digest_of,
+                        now,
+                        info,
+                        source,
+                        image["soak_days"],
+                        image.get("recheck", DEFAULT_RECHECK),
+                        image.get("rebuilds", False),
+                    )
+                    break
+                except TagUnavailable as error:
+                    print(f"::warning::{image['name']}: skipped {error.tag}, the registry withholds it: {error}")
+                    withheld.append(error.tag)
         except (LedgerError, ValueError, KeyError, OSError) as error:
             if isinstance(error, RegistryBusy):
                 busy.add(image["host"])
