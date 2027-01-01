@@ -1,7 +1,7 @@
 # image-release-ledger
 
-First-seen release timestamps for container images, consumed by Renovate's
-`minimumReleaseAge`.
+First-seen release timestamps for container images and git repository HEAD
+commits, consumed by Renovate's `minimumReleaseAge`.
 
 Renovate reads release dates only from Docker Hub. For ghcr.io, lscr.io,
 quay.io, dhi.io and mcr.microsoft.com it gets bare tag names, so it cannot
@@ -139,6 +139,45 @@ Renovate's custom datasource ignores the extra fields (`seed`, `immutable`,
   `latest`/`beta` dependency at `custom.first-seen`**: it would never update.
   Keep those on the docker datasource and treat their soak as an open gap
   until Renovate offers a lookup path for them.
+
+## Git repositories
+
+Commit-pinned git dependencies have the same gap: Renovate's `git-refs`
+datasource has no dates, so it can only offer the newest commit. Each run
+also reads the default-branch HEAD of every repository in
+[`git.txt`](git.txt) (`github.com/<owner>/<repo>`, through the GitHub REST
+API with the workflow token) and writes `git/github.com/<owner>/<repo>.json`
+on the `data` branch, in the same commit:
+
+```json
+{
+  "sourceUrl": "https://github.com/github/awesome-copilot",
+  "releases": [
+    {
+      "version": "2027.01.01.052312",
+      "releaseTimestamp": "2027-01-01T05:23:12Z",
+      "digest": "a76e5d427864407dd014a49602153da65083da3e"
+    }
+  ]
+}
+```
+
+- A HEAD is recorded the first time a run sees it. The `version` is that
+  first-seen time in UTC (`YYYY.MM.DD.HHMMSS`), so later HEADs sort higher;
+  the `digest` is the commit SHA.
+- Known entries never change. A HEAD that returns to an earlier commit keeps
+  that commit's first date, and a commit that was HEAD only between two runs
+  is never seen.
+- Renovate proposes the newest recorded HEAD that is at least
+  `minimumReleaseAge` old, so a busy repository doesn't reset the clock.
+  The consumer pins the SHA with a `# renovate: firstSeen=<version>` comment,
+  because the custom datasource has no digest lookup: Renovate compares the
+  versions and writes the matching `digest`. DevSecNinja/ai-toolkit
+  (`apm.yml` and `renovate.json5`) is the first consumer.
+- A repository that can't be read fails for the run and records nothing
+  (fails closed); the others are recorded as usual.
+- Add a repository to `git.txt` at least `minimumReleaseAge` before you
+  depend on its soaked HEADs: it has no entries until the first run.
 
 ## Trust model
 

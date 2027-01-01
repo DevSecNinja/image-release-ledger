@@ -47,6 +47,16 @@ The files live on the `data` branch. Rules:
   take the date of the matching GitHub release instead (never later than now),
   marked "seed": "github-release". Every tag seen after that is first-seen.
 
+Git repositories in git.txt (github.com/<owner>/<repo>) have no release dates
+either: Renovate's git-refs datasource can only offer the newest commit. Each
+run records the default branch's HEAD commit the first time it sees it, in
+git/github.com/<owner>/<repo>.json, as a release whose version is the UTC
+first-seen time (YYYY.MM.DD.HHMMSS, so later HEADs sort higher) and whose
+digest is the commit SHA. Renovate then proposes the newest HEAD that has
+soaked minimumReleaseAge, so a busy repository doesn't reset the clock. Known
+entries never change; a HEAD seen again (a revert or force-push back) keeps its
+first date.
+
 Registries in CREDENTIALS (dhi.io) refuse anonymous tokens. Their read-only
 credentials come from the environment and are sent only to that registry's own
 token endpoint; without them the registry's images fail for the run.
@@ -87,6 +97,9 @@ VERSION_TAG = re.compile(r"^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
 # Cosign signatures, attestations and SBOMs stored as tags: not versions.
 ARTIFACT_TAG = re.compile(r"^sha256-[0-9a-f]{64}(?:\.(?:sig|att|sbom))?$")
 SOAK = re.compile(r"^\d{1,3}$")
+# git.txt entries: a GitHub repository, recorded by its default branch HEAD.
+GIT_REPO = re.compile(r"^github\.com/(?P<repo>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)$")
+COMMIT_SHA = re.compile(r"^[0-9a-f]{40}$")
 DEFAULT_SOAK_DAYS = 14
 # Known version tags re-checked for a move per run: the newest N by version.
 DEFAULT_RECHECK = 20
@@ -204,6 +217,42 @@ def parse_images(text: str) -> list[dict]:
             raise LedgerError(f"images.txt line {number}: seed= has no effect with rebuilds=soak")
         images.append(image)
     return images
+
+
+def parse_git_repos(text: str) -> list[dict]:
+    """git.txt: one `github.com/<owner>/<repo>` per line, `#` comments."""
+    repos: list[dict] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        match = GIT_REPO.match(line)
+        if not match or any(part in (".", "..") for part in match["repo"].split("/")):
+            raise LedgerError(f"git.txt line {number}: {line!r} is not github.com/<owner>/<repo>")
+        if any(repo["name"] == line for repo in repos):
+            raise LedgerError(f"git.txt line {number}: {line} is listed twice")
+        repos.append({"name": line, "repo": match["repo"]})
+    return repos
+
+
+def git_version(timestamp: str) -> str:
+    """The release version of a HEAD first seen at `timestamp`: sortable, numeric parts only."""
+    return datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ").strftime("%Y.%m.%d.%H%M%S")
+
+
+def update_git(existing: dict | None, head: str, now: str, source: str) -> dict:
+    """Record `head` at `now` unless it is already known; known entries never change."""
+    if not COMMIT_SHA.match(head):
+        raise LedgerError(f"unexpected commit SHA {head!r}")
+    ledger = copy.deepcopy(existing) if existing else {"sourceUrl": source, "releases": []}
+    releases = ledger["releases"]
+    if any(release["digest"] == head for release in releases):
+        return ledger
+    version = git_version(now)
+    if any(release["version"] == version for release in releases):
+        raise LedgerError(f"{version} is already recorded for another commit")
+    releases.append({"version": version, "releaseTimestamp": now, "digest": head})
+    return ledger
 
 
 def tag_filter(value: str, number: int) -> re.Pattern[str]:
@@ -539,6 +588,15 @@ class GitHub:
             return None
         return json.loads(base64.b64decode(payload["content"]))
 
+    def default_head(self, repo: str) -> str:
+        """The commit SHA at the HEAD of `repo`'s default branch."""
+        _, info = self.rest("GET", f"repos/{repo}")
+        branch = urllib.parse.quote(info["default_branch"], safe="/")
+        _, ref = self.rest("GET", f"repos/{repo}/git/ref/heads/{branch}")
+        if ref.get("object", {}).get("type") != "commit":
+            raise LedgerError(f"{repo}: the default branch does not point at a commit")
+        return ref["object"]["sha"]
+
     def releases(self, repo: str) -> dict[str, dict]:
         """Tag name (with and without a leading v) -> {published_at, immutable} of each published release."""
         found: dict[str, dict] = {}
@@ -617,7 +675,40 @@ def ledger_path(image: dict) -> str:
     return f"images/{image['name']}.json"
 
 
-def run(images: list[dict], github: GitHub, transport: Transport, branch: str, now: str, apply: bool) -> int:
+def git_path(repo: dict) -> str:
+    return f"git/{repo['name']}.json"
+
+
+def record_git(repos: list[dict], github: GitHub, branch: str, now: str) -> tuple[dict[str, str], list[str], int]:
+    """Return (changed files, added entries, failures) for the git.txt repositories."""
+    changed: dict[str, str] = {}
+    added: list[str] = []
+    failures = 0
+    for repo in repos:
+        path = git_path(repo)
+        try:
+            stored = github.read_file(branch, path)
+            head = github.default_head(repo["repo"])
+            recorded = update_git(stored, head, now, f"https://github.com/{repo['repo']}")
+        except (LedgerError, ValueError, KeyError, OSError) as error:
+            print(f"::error::{repo['name']}: {error}")
+            failures += 1
+            continue
+        if stored is None or dump(recorded) != dump(stored):
+            changed[path] = dump(recorded)
+            added.append(f"{repo['name']}@{head[:12]}")
+    return changed, added, failures
+
+
+def run(
+    images: list[dict],
+    github: GitHub,
+    transport: Transport,
+    branch: str,
+    now: str,
+    apply: bool,
+    repos: list[dict] | None = None,
+) -> int:
     head = github.branch_head(branch) if apply else ""
     results: list[tuple[dict, str, dict | None, dict, set[str]]] = []
     events: list[dict] = []
@@ -682,8 +773,8 @@ def run(images: list[dict], github: GitHub, transport: Transport, branch: str, n
     # Before the commit, so the issue URLs are stored with the records; a record
     # without one is retried on the next run.
     failures += notify_retags(github, [(image, ledger) for image, _, _, ledger, _ in results], apply)
-    changed: dict[str, str] = {}
-    added: list[str] = []
+    changed, added, git_failures = record_git(repos or [], github, branch, now)
+    failures += git_failures
     for image, path, stored, ledger, known in results:
         if stored is None or dump(ledger) != dump(stored):
             changed[path] = dump(ledger)
@@ -693,7 +784,7 @@ def run(images: list[dict], github: GitHub, transport: Transport, branch: str, n
     elif apply:
         lines = [f"- {tag}" for tag in added[:200]] + [f"- retagged {e['image']}:{e['tag']}" for e in events]
         body = "\n".join(lines) or "Deprecation flags and notifications only."
-        oid = github.commit(branch, head, changed, f"chore(data): record {len(added)} first-seen tag(s)", body)
+        oid = github.commit(branch, head, changed, f"chore(data): record {len(added)} first-seen release(s)", body)
         print(f"Committed {len(changed)} file(s) to {branch}: {oid}")
     else:
         for path, content in changed.items():
@@ -772,6 +863,7 @@ def notify_retags(github: GitHub, ledgers: list[tuple[dict, dict]], apply: bool)
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Record first-seen times of container image tags.")
     parser.add_argument("--images", default="images.txt")
+    parser.add_argument("--git", default="git.txt", help="git repositories to record by HEAD commit")
     parser.add_argument("--branch", default="data")
     parser.add_argument("--apply", action="store_true", help="commit to the data branch (default: dry run)")
     args = parser.parse_args(argv)
@@ -781,8 +873,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         images = parse_images(Path(args.images).read_text(encoding="utf-8"))
+        repos = parse_git_repos(Path(args.git).read_text(encoding="utf-8"))
         github = GitHub(urllib_transport, token, repository)
-        return run(images, github, urllib_transport, args.branch, now_iso(), args.apply)
+        return run(images, github, urllib_transport, args.branch, now_iso(), args.apply, repos)
     except LedgerError as error:
         print(f"::error::{error}", file=sys.stderr)
         return 1

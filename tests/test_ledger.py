@@ -902,5 +902,127 @@ class RunTest(unittest.TestCase):
         self.assertIn("would write images/ghcr.io/example/app.json (2 releases)", out)
 
 
+SHA_A = "a" * 40
+SHA_B = "b" * 40
+
+
+class GitReposTest(unittest.TestCase):
+    def test_parses_github_repositories(self):
+        repos = ledger.parse_git_repos("# comment\ngithub.com/github/awesome-copilot  # agents\n\n")
+        self.assertEqual(repos, [{"name": "github.com/github/awesome-copilot", "repo": "github/awesome-copilot"}])
+        for bad in (
+            "gitlab.com/a/b",
+            "github.com/a",
+            "github.com/a/b/c",
+            "github.com/../b",
+            "github.com/a/b\ngithub.com/a/b",
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ledger.LedgerError):
+                ledger.parse_git_repos(bad)
+
+    def test_versions_sort_by_first_seen_time(self):
+        self.assertEqual(ledger.git_version("2026-11-20T08:00:00Z"), "2026.11.20.080000")
+        self.assertLess(ledger.git_version("2026-11-20T08:00:00Z"), ledger.git_version("2026-11-20T20:05:09Z"))
+
+    def test_records_a_new_head_once_and_never_changes_known_ones(self):
+        first = ledger.update_git(None, SHA_A, NOW, "https://github.com/o/r")
+        self.assertEqual(
+            first,
+            {
+                "sourceUrl": "https://github.com/o/r",
+                "releases": [{"version": "2026.11.20.080000", "releaseTimestamp": NOW, "digest": SHA_A}],
+            },
+        )
+        later = "2026-11-21T08:00:00Z"
+        self.assertEqual(ledger.update_git(first, SHA_A, later, "x"), first)
+        second = ledger.update_git(first, SHA_B, later, "x")
+        self.assertEqual([r["digest"] for r in second["releases"]], [SHA_A, SHA_B])
+        # A HEAD that goes back to a known commit keeps its first date.
+        self.assertEqual(ledger.update_git(second, SHA_A, "2026-11-22T08:00:00Z", "x"), second)
+        self.assertEqual(len(first["releases"]), 1, "the stored ledger must not be mutated")
+        with self.assertRaisesRegex(ledger.LedgerError, "unexpected commit SHA"):
+            ledger.update_git(None, "main", NOW, "x")
+        with self.assertRaisesRegex(ledger.LedgerError, "already recorded"):
+            ledger.update_git(first, SHA_B, NOW, "x")
+
+
+class RunGitTest(unittest.TestCase):
+    REPOS = (
+        {"name": "github.com/example/kit", "repo": "example/kit"},
+        {"name": "github.com/example/gone", "repo": "example/gone"},
+    )
+
+    def routes(self, existing=None, head=SHA_B):
+        commits = []
+        routes = {
+            ("GET", f"{API}/repos/DevSecNinja/ledger/git/ref/heads/data"): (200, {}, b'{"object": {"sha": "d1"}}'),
+            ("GET", f"{API}/repos/example/kit"): (200, {}, b'{"default_branch": "main"}'),
+            ("GET", f"{API}/repos/example/kit/git/ref/heads/main"): (
+                200,
+                {},
+                json.dumps({"object": {"sha": head, "type": "commit"}}).encode(),
+            ),
+            ("POST", f"{API}/graphql"): lambda data: (
+                commits.append(json.loads(data))
+                or (200, {}, b'{"data": {"createCommitOnBranch": {"commit": {"oid": "c2"}}}}')
+            ),
+        }
+        if existing is not None:
+            routes[("GET", f"{API}/repos/DevSecNinja/ledger/contents/git/github.com/example/kit.json?ref=data")] = (
+                file_route(existing)
+            )
+        return routes, commits
+
+    def run_ledger(self, routes, repos=None, apply=True):
+        fake = Fake(routes)
+        github = ledger.GitHub(fake, "token", "DevSecNinja/ledger")
+        with redirect_stdout(io.StringIO()) as out:
+            code = ledger.run([], github, fake, "data", NOW, apply, list(repos or self.REPOS))
+        return code, out.getvalue()
+
+    def test_commits_a_new_head_and_fails_for_an_unreadable_repository(self):
+        routes, commits = self.routes()
+        code, out = self.run_ledger(routes)
+        self.assertEqual(code, 1)
+        self.assertIn("::error::github.com/example/gone", out)
+        payload = commits[0]["variables"]["input"]
+        self.assertEqual(payload["message"]["headline"], "chore(data): record 1 first-seen release(s)")
+        self.assertIn(f"github.com/example/kit@{SHA_B[:12]}", payload["message"]["body"])
+        (addition,) = payload["fileChanges"]["additions"]
+        self.assertEqual(addition["path"], "git/github.com/example/kit.json")
+        self.assertEqual(
+            json.loads(base64.b64decode(addition["contents"])),
+            {
+                "sourceUrl": "https://github.com/example/kit",
+                "releases": [{"version": "2026.11.20.080000", "releaseTimestamp": NOW, "digest": SHA_B}],
+            },
+        )
+
+    def test_a_known_head_means_no_commit(self):
+        known = {
+            "sourceUrl": "https://github.com/example/kit",
+            "releases": [{"version": "2026.11.01.000000", "releaseTimestamp": "2026-11-01T00:00:00Z", "digest": SHA_B}],
+        }
+        routes, commits = self.routes(existing=known)
+        code, out = self.run_ledger(routes, repos=self.REPOS[:1])
+        self.assertEqual((code, commits), (0, []))
+        self.assertIn("No new tags.", out)
+
+    def test_dry_run_writes_nothing(self):
+        routes, commits = self.routes()
+        code, out = self.run_ledger(routes, repos=self.REPOS[:1], apply=False)
+        self.assertEqual((code, commits), (0, []))
+        self.assertIn("would write git/github.com/example/kit.json (1 releases)", out)
+
+
+class GitFileTest(unittest.TestCase):
+    def test_the_committed_git_txt_parses(self):
+        text = (Path(__file__).resolve().parent.parent / "git.txt").read_text(encoding="utf-8")
+        self.assertEqual(
+            [repo["name"] for repo in ledger.parse_git_repos(text)],
+            ["github.com/github/awesome-copilot", "github.com/cloudflare/security-audit-skill"],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
